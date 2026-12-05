@@ -119,6 +119,17 @@ def table_bank_leak():
     return b.md_table(["真实标签预算", "朴素 ΔAUC", "泄漏对照 ΔAUC", "标签访问效应"], rows)
 
 
+def table_leak_probe():
+    df = pd.read_csv(T / "table_leakage_probe_agg.csv")
+    full = df[df.protocol == "full"].set_index("model")
+    bud = df[df.protocol == "budget"].set_index("model")
+    rows = []
+    for m in ["ddpm", "vae", "gan"]:
+        rows.append([m.upper(), f"{full.loc[m, 'mean']:.3f}", f"{bud.loc[m, 'mean']:.3f}",
+                     f"{full.loc[m, 'mean'] - bud.loc[m, 'mean']:+.3f}"])
+    return b.md_table(["模型", "全标签生成器 MIA AUC", "10% 标签生成器 MIA AUC", "差值"], rows)
+
+
 CAPTIONS = {
     "TABLE_DATASETS": "表 1. 数据集概况",
     "TABLE_MI": "表 2. 互信息最高的 5 个特征",
@@ -134,6 +145,7 @@ CAPTIONS = {
     "TABLE_LEAK": "表 12. 标签访问效应：朴素协议与对照协议的 ΔAUC 之差",
     "TABLE_LABEL_EQ": "表 12a. 等效真实标签：把 AUC 换算成“省了多少标签”（Adult，DDPM）",
     "TABLE_BANK_LEAK": "表 12b. Bank 复现：朴素增益与泄漏对照（DDPM）",
+    "TABLE_LEAK_PROBE": "表 12c. 记录级泄漏探针：被扣留记录到合成样本的成员推断 AUC",
     "TABLE_TSTR": "表 13. TSTR：仅用合成少数类训练、在真实测试集上评估",
     "TABLE_SELECTION": "表 14. 不同筛选方式的保真度（Adult 5%）",
     "TABLE_META": "表 15. 生成器指标与下游收益的 Spearman 相关（n=15）",
@@ -220,6 +232,7 @@ def main():
         "TABLE_LEAK": table_leak(leak),
         "TABLE_LABEL_EQ": table_label_eq(),
         "TABLE_BANK_LEAK": table_bank_leak(),
+        "TABLE_LEAK_PROBE": table_leak_probe(),
         "TABLE_TSTR": b.table_tstr(),
         "TABLE_SELECTION": b.table_selection(),
         "TABLE_META": b.table_meta(),
