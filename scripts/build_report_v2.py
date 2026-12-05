@@ -217,6 +217,13 @@ def main():
         r = bank[bank.budget == budget]
         return float(r[col].iloc[0]) if len(r) else np.nan
 
+    split1 = b.load("table_adult_split1_controlled.csv")
+
+    def split1_delta(budget):
+        base = split1[split1.frac == 0].set_index("seed").auc
+        g = split1[(split1.budget == budget) & (split1.frac == 1.0)].set_index("seed")
+        return float((g.auc - base).mean())
+
     vals = {
         "TABLE_DATASETS": b.table_datasets(),
         "TABLE_MI": b.table_mi(),
@@ -298,6 +305,9 @@ def main():
         "BANK_KEEP10": f"{bankv(0.10, 'controlled') / bankv(0.10, 'naive'):.0%}",
         "BANK_KEEP25": f"{bankv(0.25, 'controlled') / bankv(0.25, 'naive'):.0%}",
         "BANK_KEEP50": f"{bankv(0.50, 'controlled') / bankv(0.50, 'naive'):.0%}",
+        "SPLIT1_10": f"{split1_delta(0.10):+.4f}",
+        "SPLIT1_25": f"{split1_delta(0.25):+.4f}",
+        "SPLIT1_50": f"{split1_delta(0.50):+.4f}",
         "BUDGET_KS10": b.fmt(float(np.mean(ks10))),
         "TSTR_DDPM": b.fmt(ts5[(ts5.model == "ddpm") & (ts5.classifier == "hgb")].auc.mean(), 4),
         "TSTR_VAE": b.fmt(ts5[(ts5.model == "vae") & (ts5.classifier == "hgb")].auc.mean(), 4),

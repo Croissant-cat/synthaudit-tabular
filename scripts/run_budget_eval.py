@@ -34,12 +34,15 @@ def main():
     ap.add_argument("--models", nargs="+", default=["ddpm"])
     ap.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2])
     ap.add_argument("--controlled", action="store_true")
+    ap.add_argument("--split-seed", type=int, default=0)
     ap.add_argument("--out", default="table_bank_budget.csv")
     args = ap.parse_args()
     ratio = None if args.natural else args.ratio
     base_tag = f"{args.dataset}_nat" if ratio is None else f"{args.dataset}_r{int(round(ratio * 100)):02d}"
+    if args.split_seed:
+        base_tag += f"_s{args.split_seed}"
     target = DATASET_SPECS[args.dataset]["target"]
-    data = prepare_dataset(args.dataset, ratio, seed=0)
+    data = prepare_dataset(args.dataset, ratio, seed=args.split_seed)
     maj = data.train.enc.y == 0
     pos = np.flatnonzero(data.train.enc.y == 1)
     base_X = np.hstack([data.train.enc.num[maj], data.train.enc.cat[maj]])

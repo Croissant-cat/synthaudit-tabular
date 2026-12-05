@@ -46,9 +46,12 @@ def main():
     ap.add_argument("--dataset", default="adult", choices=["adult", "bank"])
     ap.add_argument("--natural", action="store_true", help="keep the natural prevalence (Bank)")
     ap.add_argument("--ratio", type=float, default=0.05)
+    ap.add_argument("--split-seed", type=int, default=0, help="data split seed (0 = main split)")
     args = ap.parse_args()
     ratio = None if args.natural else args.ratio
     base_tag = f"{args.dataset}_nat" if ratio is None else f"{args.dataset}_r{int(round(ratio * 100)):02d}"
+    if args.split_seed:
+        base_tag += f"_s{args.split_seed}"
     target = DATASET_SPECS[args.dataset]["target"]
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     cfg = TrainConfig()
@@ -59,7 +62,7 @@ def main():
         for seed in args.seeds:
             # The generator must see exactly the subset that the downstream
             # classifier will use for this seed (no label leakage).
-            data = reduce_labels(prepare_dataset(args.dataset, ratio, seed=0), budget, seed)
+            data = reduce_labels(prepare_dataset(args.dataset, ratio, seed=args.split_seed), budget, seed)
             n_all = needed_synthetic_count(data)
             real = data.val.df[data.val.df[target] == 1].reset_index(drop=True)
             renc = np.hstack([data.val.enc.num[data.val.enc.y == 1], data.val.enc.cat[data.val.enc.y == 1]])
