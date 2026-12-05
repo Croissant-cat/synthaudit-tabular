@@ -114,9 +114,9 @@ def table_label_eq():
 
 def table_bank_leak():
     df = pd.read_csv(T / "table_bank_leakage.csv")
-    rows = [[f"{int(r.budget * 100)}%", f"{r.naive:+.4f}", f"{r.controlled:+.4f}", f"{r.gap:+.4f}"]
+    rows = [[r.model.upper(), f"{int(r.budget * 100)}%", f"{r.naive:+.4f}", f"{r.controlled:+.4f}", f"{r.gap:+.4f}"]
             for _, r in df.iterrows()]
-    return b.md_table(["真实标签预算", "朴素 ΔAUC", "泄漏对照 ΔAUC", "标签访问效应"], rows)
+    return b.md_table(["生成器", "真实标签预算", "朴素 ΔAUC", "泄漏对照 ΔAUC", "标签访问效应"], rows)
 
 
 def table_leak_probe():
@@ -144,7 +144,7 @@ CAPTIONS = {
     "TABLE_BUDGET_CTRL": "表 11. 泄漏对照协议：生成器只用当前预算内的标签",
     "TABLE_LEAK": "表 12. 标签访问效应：朴素协议与对照协议的 ΔAUC 之差",
     "TABLE_LABEL_EQ": "表 12a. 等效真实标签：把 AUC 换算成“省了多少标签”（Adult，DDPM）",
-    "TABLE_BANK_LEAK": "表 12b. Bank 复现：朴素增益与泄漏对照（DDPM）",
+    "TABLE_BANK_LEAK": "表 12b. Bank 复现：朴素增益与泄漏对照（全部生成器）",
     "TABLE_LEAK_PROBE": "表 12c. 记录级泄漏探针：被扣留记录到合成样本的成员推断 AUC",
     "TABLE_TSTR": "表 13. TSTR：仅用合成少数类训练、在真实测试集上评估",
     "TABLE_SELECTION": "表 14. 不同筛选方式的保真度（Adult 5%）",
