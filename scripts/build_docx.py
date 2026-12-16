@@ -141,7 +141,7 @@ def add_title_page(doc: Document, title: str, subtitle: str):
         "课程：机器学习 / 数据分析项目",
         "题目：生成式表格数据增强的标签泄漏审计",
         "代码：https://github.com/Croissant-cat/synthaudit-tabular",
-        "日期：2026-11-22",
+        "日期：2026-12-16",
     ]:
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
