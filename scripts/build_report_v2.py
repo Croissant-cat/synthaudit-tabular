@@ -150,6 +150,16 @@ def table_ctgan_ext():
     return b.md_table(["协议", "ΔAUC", "设置"], rows)
 
 
+def table_access_grid():
+    df = pd.read_csv(T / "table_access_grid_agg.csv")
+    rows = []
+    for m in ["ddpm", "gan", "vae"]:
+        s = df[df.model == m]
+        rows.append([m.upper(), f"{s[s.g > s.d].delta.mean():+.4f}",
+                     f"{s[s.g == s.d].delta.mean():+.4f}", f"{s[s.g < s.d].delta.mean():+.4f}"])
+    return b.md_table(["模型", "g>d（生成器见更多）", "g=d（泄漏对照）", "g<d（生成器见更少）"], rows)
+
+
 CAPTIONS = {
     "TABLE_DATASETS": "表 1. 数据集概况",
     "TABLE_MI": "表 2. 互信息最高的 5 个特征",
@@ -167,6 +177,7 @@ CAPTIONS = {
     "TABLE_BANK_LEAK": "表 12b. Bank 复现：朴素增益与泄漏对照（全部生成器）",
     "TABLE_LEAK_PROBE": "表 12c. 记录级泄漏探针：被扣留记录到合成样本的成员推断 AUC",
     "TABLE_CTGAN_EXT": "表 12d. 外部基线 CTGAN（Adult 5%，少数类训练，5 个种子）",
+    "TABLE_ACCESS_GRID": "表 12e. 标签访问界面：按 g 与 d 关系的平均 ΔAUC（Adult 5%，5 个种子）",
     "TABLE_TSTR": "表 13. TSTR：仅用合成少数类训练、在真实测试集上评估",
     "TABLE_SELECTION": "表 14. 不同筛选方式的保真度（Adult 5%）",
     "TABLE_META": "表 15. 生成器指标与下游收益的 Spearman 相关（n=15）",
@@ -266,6 +277,7 @@ def main():
         "TABLE_BANK_LEAK": table_bank_leak(),
         "TABLE_LEAK_PROBE": table_leak_probe(),
         "TABLE_CTGAN_EXT": table_ctgan_ext(),
+        "TABLE_ACCESS_GRID": table_access_grid(),
         "TABLE_TSTR": b.table_tstr(),
         "TABLE_SELECTION": b.table_selection(),
         "TABLE_META": b.table_meta(),
