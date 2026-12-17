@@ -1,0 +1,10 @@
+{
+  "model": "ctgan",
+  "seed": 4,
+  "budget": 1.0,
+  "n_train": 1173,
+  "n_syn": 4400,
+  "epochs": 100,
+  "fit_sec": 21.806793689727783,
+  "device": "cuda"
+}

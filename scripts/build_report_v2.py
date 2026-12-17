@@ -130,6 +130,26 @@ def table_leak_probe():
     return b.md_table(["模型", "全标签生成器 MIA AUC", "10% 标签生成器 MIA AUC", "差值"], rows)
 
 
+def _ctgan_delta(name: str) -> float:
+    df = pd.read_csv(T / name)
+    base = df[df.frac == 0].set_index("seed").auc
+    g = df[df.frac == 1.0].set_index("seed")
+    return float((g.auc - base).mean())
+
+
+def table_ctgan_ext():
+    full = float(pd.read_csv(T / "table_ctgan_full.csv").d_auc.mean())
+    naive = _ctgan_delta("table_ctgan_budget_naive.csv")
+    ctrl = _ctgan_delta("table_ctgan_budget_controlled.csv")
+    rows = [
+        ["全标签（100%）", f"{full:+.4f}", "5 个种子，符号混合"],
+        ["10% 朴素", f"{naive:+.4f}", "生成器见全标签"],
+        ["10% 泄漏对照", f"{ctrl:+.4f}", "生成器仅见 10%"],
+        ["标签访问效应", f"{naive - ctrl:+.4f}", "朴素 − 对照"],
+    ]
+    return b.md_table(["协议", "ΔAUC", "设置"], rows)
+
+
 CAPTIONS = {
     "TABLE_DATASETS": "表 1. 数据集概况",
     "TABLE_MI": "表 2. 互信息最高的 5 个特征",
@@ -146,6 +166,7 @@ CAPTIONS = {
     "TABLE_LABEL_EQ": "表 12a. 等效真实标签：把 AUC 换算成“省了多少标签”（Adult，DDPM）",
     "TABLE_BANK_LEAK": "表 12b. Bank 复现：朴素增益与泄漏对照（全部生成器）",
     "TABLE_LEAK_PROBE": "表 12c. 记录级泄漏探针：被扣留记录到合成样本的成员推断 AUC",
+    "TABLE_CTGAN_EXT": "表 12d. 外部基线 CTGAN（Adult 5%，少数类训练，5 个种子）",
     "TABLE_TSTR": "表 13. TSTR：仅用合成少数类训练、在真实测试集上评估",
     "TABLE_SELECTION": "表 14. 不同筛选方式的保真度（Adult 5%）",
     "TABLE_META": "表 15. 生成器指标与下游收益的 Spearman 相关（n=15）",
@@ -218,11 +239,15 @@ def main():
         return float(r[col].iloc[0]) if len(r) else np.nan
 
     split1 = b.load("table_adult_split1_controlled.csv")
+    ctgan_full = float(b.load("table_ctgan_full.csv").d_auc.mean())
+    ctgan_naive = _ctgan_delta("table_ctgan_budget_naive.csv")
+    ctgan_ctrl = _ctgan_delta("table_ctgan_budget_controlled.csv")
 
     def split1_delta(budget):
-        base = split1[split1.frac == 0].set_index("seed").auc
-        g = split1[(split1.budget == budget) & (split1.frac == 1.0)].set_index("seed")
-        return float((g.auc - base).mean())
+        base = split1[split1.frac == 0].set_index(["seed", "budget"]).auc
+        g = split1[(split1.budget == budget) & (split1.frac == 1.0)]
+        diff = [r.auc - base.loc[(r.seed, budget)] for _, r in g.iterrows()]
+        return float(np.mean(diff))
 
     vals = {
         "TABLE_DATASETS": b.table_datasets(),
@@ -240,6 +265,7 @@ def main():
         "TABLE_LABEL_EQ": table_label_eq(),
         "TABLE_BANK_LEAK": table_bank_leak(),
         "TABLE_LEAK_PROBE": table_leak_probe(),
+        "TABLE_CTGAN_EXT": table_ctgan_ext(),
         "TABLE_TSTR": b.table_tstr(),
         "TABLE_SELECTION": b.table_selection(),
         "TABLE_META": b.table_meta(),
@@ -308,6 +334,10 @@ def main():
         "SPLIT1_10": f"{split1_delta(0.10):+.4f}",
         "SPLIT1_25": f"{split1_delta(0.25):+.4f}",
         "SPLIT1_50": f"{split1_delta(0.50):+.4f}",
+        "CTGAN_FULL": f"{ctgan_full:+.4f}",
+        "CTGAN_NAIVE": f"{ctgan_naive:+.4f}",
+        "CTGAN_CTRL": f"{ctgan_ctrl:+.4f}",
+        "CTGAN_GAP": f"{ctgan_naive - ctgan_ctrl:+.4f}",
         "BUDGET_KS10": b.fmt(float(np.mean(ks10))),
         "TSTR_DDPM": b.fmt(ts5[(ts5.model == "ddpm") & (ts5.classifier == "hgb")].auc.mean(), 4),
         "TSTR_VAE": b.fmt(ts5[(ts5.model == "vae") & (ts5.classifier == "hgb")].auc.mean(), 4),
