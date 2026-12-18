@@ -29,7 +29,7 @@ def table_audit():
     df = pd.read_csv(T / "table_data_audit.csv")
     rows = []
     for _, r in df.iterrows():
-        name = "Adult" if r.dataset == "adult" else "Bank Marketing"
+        name = "Adult" if r.dataset == "adult" else "Bank"
         rows.append([name, f"{int(r.n):,}", f"{int(r.dup_rows):,} ({r.dup_rows / r.n:.1%})",
                      f"{int(r.conflict_groups):,}", f"{r.ks_mean:.4f} / {r.ks_max:.4f}",
                      f"{r.tv_mean:.4f}", f"{r.shift_auc:.3f}", f"{r.overlap_rate:.1%}", f"{r.knn_error:.3f}"])

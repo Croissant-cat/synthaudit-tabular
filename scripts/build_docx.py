@@ -11,7 +11,7 @@ from pathlib import Path
 
 from docx import Document
 from docx.enum.section import WD_SECTION
-from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -49,6 +49,132 @@ def shade(cell, hex_color: str):
     shd.set(qn("w:color"), "auto")
     shd.set(qn("w:fill"), hex_color)
     tcPr.append(shd)
+
+
+def set_cell_border(cell, **kwargs):
+    tcPr = cell._tc.get_or_add_tcPr()
+    tcBorders = tcPr.first_child_found_in("w:tcBorders")
+    if tcBorders is None:
+        tcBorders = OxmlElement("w:tcBorders")
+        tcPr.append(tcBorders)
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        if edge not in kwargs:
+            continue
+        tag = f"w:{edge}"
+        element = tcBorders.find(qn(tag))
+        if element is None:
+            element = OxmlElement(tag)
+            tcBorders.append(element)
+        for key in ("val", "sz", "color", "space"):
+            if key in kwargs[edge]:
+                element.set(qn(f"w:{key}"), str(kwargs[edge][key]))
+
+
+def set_three_line_borders(table):
+    tblPr = table._tbl.tblPr
+    borders = tblPr.find(qn("w:tblBorders"))
+    if borders is None:
+        borders = OxmlElement("w:tblBorders")
+        tblPr.append(borders)
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        el = borders.find(qn(f"w:{edge}"))
+        if el is None:
+            el = OxmlElement(f"w:{edge}")
+            borders.append(el)
+        el.set(qn("w:val"), "nil")
+    top = {"val": "single", "sz": 12, "color": "000000"}
+    middle = {"val": "single", "sz": 6, "color": "000000"}
+    bottom = {"val": "single", "sz": 12, "color": "000000"}
+    nil = {"val": "nil"}
+    for i, row in enumerate(table.rows):
+        last = i == len(table.rows) - 1
+        for cell in row.cells:
+            cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+            set_cell_border(
+                cell,
+                left=nil,
+                right=nil,
+                top=top if i == 0 else nil,
+                bottom=(bottom if last else middle) if (i == 0 or last) else nil,
+            )
+
+
+def set_cell_margins(table, left=40, right=40, top=0, bottom=0):
+    tblPr = table._tbl.tblPr
+    mar = tblPr.find(qn("w:tblCellMar"))
+    if mar is None:
+        mar = OxmlElement("w:tblCellMar")
+        tblPr.append(mar)
+    for side, val in (("top", top), ("left", left), ("bottom", bottom), ("right", right)):
+        el = mar.find(qn(f"w:{side}"))
+        if el is None:
+            el = OxmlElement(f"w:{side}")
+            mar.append(el)
+        el.set(qn("w:w"), str(val))
+        el.set(qn("w:type"), "dxa")
+
+
+def set_column_widths(table, rows, doc):
+    sec = doc.sections[-1]
+    usable = (sec.page_width - sec.left_margin - sec.right_margin) / 360000
+
+    def disp(text):
+        return sum(2 if ord(ch) > 127 else 1 for ch in str(text))
+
+    weights = []
+    min_widths = []
+    for j in range(len(rows[0])):
+        cells = [str(r[j]) for r in rows]
+        weights.append(max(4, max(disp(c) for c in cells)))
+        tokens = [tok for c in cells for tok in c.split()]
+        max_token = max(disp(tok) for tok in tokens) if tokens else 1
+        has_digit = any(any(ch.isdigit() for ch in tok) for tok in tokens)
+        numeric_min = max(0.9, max_token * 0.19 + 0.18) if has_digit else 0.9
+        header_min = max(0.9, disp(str(rows[0][j])) * 0.19 + 0.14)
+        min_widths.append(max(numeric_min, header_min))
+    total = sum(weights)
+    widths = [usable * w / total for w in weights]
+    widths = [max(w, m) for w, m in zip(widths, min_widths)]
+    scale = usable / sum(widths)
+    widths = [w * scale for w in widths]
+    for j, width in enumerate(widths):
+        table.columns[j].width = Cm(width)
+        for row in table.rows:
+            row.cells[j].width = Cm(width)
+
+
+def reorder_tblPr(table):
+    order = ["tblStyle", "tblpPr", "tblOverlap", "bidiVisual", "tblStyleRowBandSize",
+             "tblStyleColBandSize", "tblW", "jc", "tblCellSpacing", "tblInd", "tblBorders",
+             "shd", "tblLayout", "tblCellMar", "tblLook", "tblCaption", "tblDescription",
+             "tblPrChange"]
+    tblPr = table._tbl.tblPr
+    children = list(tblPr)
+
+    def key(el):
+        tag = el.tag.split("}")[-1]
+        return order.index(tag) if tag in order else len(order)
+
+    for el in sorted(children, key=key):
+        tblPr.remove(el)
+        tblPr.append(el)
+
+
+def set_caption_format(paragraph):
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    paragraph.paragraph_format.first_line_indent = Pt(0)
+    paragraph.paragraph_format.keep_with_next = True
+    pPr = paragraph._p.get_or_add_pPr()
+    spacing = pPr.find(qn("w:spacing"))
+    if spacing is None:
+        spacing = OxmlElement("w:spacing")
+        pPr.append(spacing)
+    spacing.set(qn("w:before"), "230")
+    spacing.set(qn("w:after"), "230")
+    spacing.set(qn("w:beforeLines"), "50")
+    spacing.set(qn("w:afterLines"), "50")
+    spacing.set(qn("w:line"), "460")
+    spacing.set(qn("w:lineRule"), "exact")
 
 
 def add_page_number(paragraph):
@@ -153,6 +279,13 @@ def add_title_page(doc: Document, title: str, subtitle: str):
 
 def add_paragraph(doc: Document, text: str, indent=True, size=10.5):
     p = doc.add_paragraph()
+    is_caption = text.strip().startswith("**表 ") and text.strip().endswith("**")
+    if is_caption:
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.first_line_indent = Pt(0)
+        add_inline(p, text, size=size)
+        set_caption_format(p)
+        return p
     p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     if indent:
         p.paragraph_format.first_line_indent = Pt(size * 2)
@@ -165,8 +298,8 @@ def add_table(doc: Document, rows: list[list[str]]):
         return
     n_cols = len(rows[0])
     table = doc.add_table(rows=1, cols=n_cols)
-    table.style = "Table Grid"
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table.autofit = False
     trPr = table.rows[0]._tr.get_or_add_trPr()
     tblHeader = OxmlElement("w:tblHeader")
     tblHeader.set(qn("w:val"), "true")
@@ -177,20 +310,37 @@ def add_table(doc: Document, rows: list[list[str]]):
         p = hdr[j].paragraphs[0]
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         run = p.add_run(str(val))
-        set_run_font(run, size=8.5, bold=True)
-        shade(hdr[j], "E8EDF3")
+        set_run_font(run, size=10.5, bold=True)
     for row in rows[1:]:
         cells = table.add_row().cells
         for j, val in enumerate(row):
             cells[j].text = ""
             p = cells[j].paragraphs[0]
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER if j > 0 else WD_ALIGN_PARAGRAPH.LEFT
-            add_inline(p, str(val), size=8.3)
+            add_inline(p, str(val), size=10.5)
     for row in table.rows:
         for cell in row.cells:
             for p in cell.paragraphs:
-                p.paragraph_format.space_after = Pt(1)
+                p.paragraph_format.space_before = Pt(0)
+                p.paragraph_format.space_after = Pt(0)
                 p.paragraph_format.line_spacing = 1.0
+    for i, row in enumerate(table.rows):
+        trPr = row._tr.get_or_add_trPr()
+        if trPr.find(qn("w:cantSplit")) is None:
+            el = OxmlElement("w:cantSplit")
+            header_el = trPr.find(qn("w:tblHeader"))
+            if header_el is not None:
+                header_el.addprevious(el)
+            else:
+                trPr.append(el)
+        if i < len(table.rows) - 1:
+            for cell in row.cells:
+                for p in cell.paragraphs:
+                    p.paragraph_format.keep_with_next = True
+    set_column_widths(table, rows, doc)
+    set_cell_margins(table, left=10, right=10)
+    set_three_line_borders(table)
+    reorder_tblPr(table)
     doc.add_paragraph().paragraph_format.space_after = Pt(2)
 
 
